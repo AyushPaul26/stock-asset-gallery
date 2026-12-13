@@ -7,6 +7,37 @@ on `main`.
 When a release changes the version in `.claude-plugin/plugin.json`, add its section in the same pull
 request. After it merges, tag the merge commit and publish a GitHub Release with the same notes.
 
+## Unreleased
+
+### Added: asset slots, find options and a live link to Claude (#81)
+
+- Any image or CSS background image that is not a slot gets a "Find options" chip on hover in
+  development. It opens a compact strip: say what the image should show, choose Photo, Video cover or
+  Illustration, and Send. Claude creates the slot and marks the image in the site's code.
+- In a slot's Images drawer, once every fetched candidate is shown, the More tile becomes "Find more".
+- Requests go to the local helper and wake a Claude session listening with `slots.py wait`, which answers
+  with `slots.py done` or `fail`. The strip shows Sent, Searching and N added, can cancel, and shows
+  "Claude searched: <query>". A "N new" badge, a connection dot and an activity log in the slots pill
+  follow along. With no listener, Send copies a plain request instead.
+- The helper keeps requests in `.envato-slots/` (private folder and files), takes them only from the
+  named development origin, and gives the listener endpoints a token.
+- `slots.py add` takes `--selector` and `--page` to record where a slot came from.
+- Find options works without a mouse. In development an image that is not a slot can be reached with Tab
+  (an image already inside a link or button keeps its own focus, and Tab goes on to the chip), shows the
+  chip and a focus ring, opens with Enter or Space, and Escape closes it and puts the focus back. On touch,
+  the first tap on an image shows the chip and a second tap opens Find options (an image inside a link only
+  opens from the chip, so the link still works).
+- A new slot is named from the nearest heading above the image, else its alt text, never "div", and
+  never a name another slot or an open request already has. Claude is given the name as `suggest`.
+- The strip always sits below the image: the page scrolls so the whole image and strip are visible (or,
+  for an image taller than the window, the strip's bottom is 16 px above the window's bottom), and again
+  whenever a drawer opens or grows.
+
+### Fixed
+
+- Lock now freezes the image's position and look as well as the choice of image. The overlay disables
+  every control and the helper refuses changes to a locked or accepted slot (unless the request unlocks it).
+
 ## 0.11.0 (2026-12-14)
 
 This release adds a second way to use Envato's search: asset slots, which put the previews straight
