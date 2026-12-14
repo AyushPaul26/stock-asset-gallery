@@ -461,6 +461,64 @@ class StripInBrowser(unittest.TestCase):
         self.assertIn("host !== 'localhost' && host !== '127.0.0.1'", js)
 
 
+    def test_12_teardown_removes_page_listeners_across_restart(self):
+        setup = self.js("""
+            window.dispatchEvent(new Event('asp-teardown'));
+            (() => {
+              const nativeAdd = EventTarget.prototype.addEventListener;
+              const slot = document.getElementById('a');
+              const original = document.querySelector('script[src$="/overlay.js"]');
+              window.teardownProbe = { generation: 0, counts: {}, outside: 0 };
+              const p = window.teardownProbe;
+              window.addEventListener('resize', () => { p.outside++; });
+              EventTarget.prototype.addEventListener = function (type, fn, options) {
+                const key = this === window && type === 'resize' ? 'resize' :
+                  this === document && type === 'keydown' ? 'document-key' :
+                  this === document && type === 'pointerdown' ? 'document-pointer' :
+                  this === slot && type === 'keydown' ? 'slot-key' : null;
+                if (!key || typeof fn !== 'function') return nativeAdd.call(this, type, fn, options);
+                const g = p.generation;
+                return nativeAdd.call(this, type, function (ev) {
+                  p.counts[g + ':' + key] = (p.counts[g + ':' + key] || 0) + 1;
+                  return fn.call(this, ev);
+                }, options);
+              };
+              p.start = async function () {
+                p.generation++;
+                const script = document.createElement('script');
+                script.src = original.src;
+                document.body.append(script);
+                const until = performance.now() + 5000;
+                while (!document.getElementById('asp-root') && performance.now() < until) {
+                  await new Promise(resolve => setTimeout(resolve, 50));
+                }
+                return JSON.stringify(!!document.getElementById('asp-root'));
+              };
+              p.fire = function () {
+                p.counts = {};
+                window.dispatchEvent(new Event('resize'));
+                slot.dispatchEvent(new KeyboardEvent('keydown', {key: 'x', bubbles: true}));
+                document.body.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}));
+                return JSON.stringify(p.counts);
+              };
+              return 'true';
+            })()
+        """)
+        self.assertTrue(setup)
+        self.assertTrue(self.js("window.teardownProbe.start()"))
+        first = self.js("window.teardownProbe.fire()")
+        self.assertGreater(first["1:document-key"], 0)
+        self.assertGreater(first["1:document-pointer"], 0)
+        self.assertEqual((first["1:resize"], first["1:slot-key"]), (1, 1))
+
+        self.js("window.dispatchEvent(new Event('asp-teardown')); 'true'")
+        self.assertEqual(self.js("window.teardownProbe.fire()"), {})
+        self.assertTrue(self.js("window.teardownProbe.start()"))
+        expected = {key.replace("1:", "2:", 1): value for key, value in first.items()}
+        self.assertEqual(self.js("window.teardownProbe.fire()"), expected)
+        self.assertEqual(self.js("JSON.stringify(window.teardownProbe.outside)"), 3)
+
+
 LIVE_PAGE = """<!doctype html><meta charset=utf-8><title>live fixture</title>
 <style>body{margin:0;font-family:sans-serif}.sec{margin:40px}#plain{display:block;width:400px;height:240px;background:#789}
 #icon{width:100px;height:100px}#tiny,#icon{margin-left:600px}.box{width:400px;height:300px;margin:40px;position:relative}</style>
