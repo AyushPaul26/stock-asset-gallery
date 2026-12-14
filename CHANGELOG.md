@@ -9,6 +9,19 @@ request. After it merges, tag the merge commit and publish a GitHub Release with
 
 ## Unreleased
 
+### Added: keep one visual style across a site (#102)
+
+- The style note can hold a look for photos and one for illustrations: a medium (flat vector, isometric), a few
+  words and the search filters to use. Set it with `slots.py style --look`. Real searches showed that without a
+  look most illustration titles carry no style at all, so Claude proposes one at setup.
+- `slots.py query "scene" --type illustration` gives up to 3 wordings within the 60 character search limit, with
+  the look and filters added (the site-wide aim is left out when the type has its own look). `--pack` adds a
+  wording with `part_of_pack`, which narrows results to one or two large libraries.
+- Once you lock an image, results by the same author that also show the locked style words come first, then
+  style matches by other authors, then the same author alone, then the rest. Each is marked with why. Ranking
+  happens before the 60 candidate limit. `fill` says how many are by a locked author; `--no-rank` turns it off.
+- Still no looking at the images: style comes from titles, authors, filters and your choices only. The search
+  guide explains the method, its limits and what 280 real results showed.
 ### Changed: a cleaner asset slots interface (#101)
 
 - Less small text. The slot count shows once (on the tabs and the tab on the left edge), not three times. Labels that
